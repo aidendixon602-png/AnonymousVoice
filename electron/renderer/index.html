@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src 'self' blob:; connect-src 'self'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anonymous Voice</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo">AV</span>
+        <div>
+          <h1>Anonymous Voice</h1>
+          <p class="tagline">Real-time voice changer · Electron + Web Audio</p>
+        </div>
+      </div>
+      <div class="status-cluster">
+        <div class="pill" id="enginePill">Engine idle</div>
+        <div class="pill" id="devicePill">No devices</div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- Presets -->
+      <section class="card presets-card">
+        <div class="card-head">
+          <h2>Presets</h2>
+          <button id="savePresetBtn" class="btn ghost" type="button">Save</button>
+        </div>
+        <div id="presetList" class="preset-list" role="listbox" aria-label="Voice presets"></div>
+      </section>
+
+      <!-- Voice controls -->
+      <section class="card voice-card">
+        <div class="card-head">
+          <h2>Voice</h2>
+          <label class="switch">
+            <input type="checkbox" id="bypassAll" />
+            <span>Bypass all</span>
+          </label>
+        </div>
+
+        <div class="control">
+          <div class="control-label">
+            <label for="pitch">Pitch</label>
+            <output id="pitchVal">0 st</output>
+          </div>
+          <input type="range" id="pitch" min="-12" max="12" step="0.5" value="0" />
+        </div>
+
+        <div class="control">
+          <div class="control-label">
+            <label for="formant">Formant</label>
+            <output id="formantVal">0 st</output>
+          </div>
+          <input type="range" id="formant" min="-12" max="12" step="0.5" value="0" />
+        </div>
+
+        <div class="control">
+          <div class="control-label">
+            <label for="mix">Wet / Dry</label>
+            <output id="mixVal">100%</output>
+          </div>
+          <input type="range" id="mix" min="0" max="100" step="1" value="100" />
+        </div>
+
+        <div class="control">
+          <div class="control-label">
+            <label for="outputGain">Output</label>
+            <output id="outputGainVal">0 dB</output>
+          </div>
+          <input type="range" id="outputGain" min="-24" max="6" step="0.5" value="0" />
+        </div>
+
+        <div class="eq-row">
+          <div class="control compact">
+            <div class="control-label"><label for="eqLow">Low</label><output id="eqLowVal">0 dB</output></div>
+            <input type="range" id="eqLow" min="-12" max="12" step="0.5" value="0" />
+          </div>
+          <div class="control compact">
+            <div class="control-label"><label for="eqMid">Mid</label><output id="eqMidVal">0 dB</output></div>
+            <input type="range" id="eqMid" min="-12" max="12" step="0.5" value="0" />
+          </div>
+          <div class="control compact">
+            <div class="control-label"><label for="eqHigh">High</label><output id="eqHighVal">0 dB</output></div>
+            <input type="range" id="eqHigh" min="-12" max="12" step="0.5" value="0" />
+          </div>
+        </div>
+
+        <div class="toggles">
+          <label class="chip"><input type="checkbox" id="gate" /> Gate</label>
+          <label class="chip"><input type="checkbox" id="comp" /> Compress</label>
+          <label class="chip"><input type="checkbox" id="dist" /> Distort</label>
+          <label class="chip"><input type="checkbox" id="chorus" /> Chorus</label>
+          <label class="chip"><input type="checkbox" id="reverb" /> Reverb</label>
+        </div>
+      </section>
+
+      <!-- Devices / transport -->
+      <section class="card devices-card">
+        <div class="card-head">
+          <h2>Devices</h2>
+          <button id="testVoiceBtn" class="btn accent" type="button">TEST VOICE</button>
+        </div>
+
+        <label class="field">
+          <span>Input</span>
+          <select id="inputDevice"></select>
+        </label>
+        <label class="field">
+          <span>Output</span>
+          <select id="outputDevice"></select>
+        </label>
+
+        <div class="transport">
+          <button id="startBtn" class="btn primary" type="button">Start engine</button>
+          <button id="stopBtn" class="btn danger" type="button" disabled>Stop</button>
+        </div>
+
+        <div class="meters">
+          <div class="meter">
+            <div class="meter-label">Input</div>
+            <div class="meter-bar"><div id="inLevel" class="meter-fill"></div></div>
+          </div>
+          <div class="meter">
+            <div class="meter-label">Output</div>
+            <div class="meter-bar"><div id="outLevel" class="meter-fill out"></div></div>
+          </div>
+        </div>
+
+        <p class="hint" id="routingHint">
+          Chat apps: set AnonymousVoice output to <strong>CABLE Input</strong>,
+          then pick <strong>CABLE Output</strong> as your mic.
+          <a href="https://vb-audio.com/Cable/" target="_blank" rel="noreferrer">VB-Cable</a>
+        </p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span id="latencyLabel">Latency —</span>
+      <span id="cpuLabel">CPU —</span>
+      <span>Web Audio graph · no native driver required</span>
+    </footer>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

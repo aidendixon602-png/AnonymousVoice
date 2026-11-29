@@ -57,6 +57,7 @@
 ## Milestone 4 — Windows virtual microphone
 
 - [x] Interim routing via [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (output → CABLE Input; apps select CABLE Output)
+- [x] Electron + Web Audio alternate frontend (`electron/`) for cross-platform tryouts
 - [ ] Choose final Windows virtual-audio architecture
 - [ ] Build prototype virtual capture endpoint
 - [ ] Stream processed PCM from app to endpoint

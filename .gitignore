@@ -33,3 +33,6 @@ backup-*/
 # OS/editor noise
 .DS_Store
 Thumbs.db
+
+# Node / Electron
+electron/node_modules/

@@ -135,6 +135,18 @@ cmake -S . -B build -A x64
 cmake --build build --config Debug -- /m:1
 ```
 
+## Electron shell (alternate frontend)
+
+A cross-platform UI using **Electron + HTML/CSS + Web Audio** — runs with only [Node.js](https://nodejs.org/), no C++ toolchain:
+
+```bash
+cd electron
+npm install
+npm start
+```
+
+See [electron/README.md](electron/README.md). Use the same VB-Cable routing as the native app (**CABLE Input** → chat apps select **CABLE Output**).
+
 ## Tests
 
 - `AnonymousVoiceDspTests` — headless DSP unit tests (pitch ±12, formant warp, mix=0 delay identity, NaN safety, FIFO, test tone)
@@ -158,6 +170,10 @@ AnonymousVoice/
 ├── Tests/
 │   ├── DspTests.cpp
 │   └── UiRenderTest.cpp
+├── electron/
+│   ├── main.js
+│   ├── package.json
+│   └── renderer/          # HTML/CSS/JS Web Audio UI
 ├── .gitignore
 ├── CMakeLists.txt
 ├── README.md
