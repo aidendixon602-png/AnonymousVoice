@@ -33,6 +33,26 @@ Anonymous Virtual Microphone   [planned]
 Xbox Game Bar / Xbox Party / Discord / other voice apps
 ```
 
+## What you need
+
+AnonymousVoice is self-contained for DSP and the desktop app — most of this is already bundled or optional. Here's the full rundown:
+
+| Requirement | Status | Details |
+|---|---|---|
+| **Windows 10/11 (64-bit)** | **Required** | The app ships as a native Windows installer — that's the only hard requirement. Run the setup `.exe`. |
+| **[VB-Audio Virtual Cable](https://vb-audio.com/Cable/)** | **For mic routing** | Lets your processed voice (and soundboard) appear as a microphone in Discord, games, Xbox Party, etc. Install it, then pick **CABLE Output** as your mic in the target app and set AnonymousVoice's output device to **CABLE Input**. Not needed just to try the UI or DSP offline. |
+| **JUCE 8 + CMake toolchain** | Dev builds only | Fetched/installed automatically when you build from source (see [Build](#build)). |
+| **X11 / freetype / fontconfig** | Linux dev only | Required to build the GUI on Linux. ALSA is optional. |
+
+### VB-Cable quick setup (voice chat routing)
+
+1. Download and install [VB-CABLE Driver Pack](https://vb-audio.com/Cable/) (run Setup as administrator, reboot).
+2. In AnonymousVoice, set the **output** device to **CABLE Input**.
+3. In Discord / Xbox Party / your game, set the **microphone** to **CABLE Output**.
+4. Use headphones for local monitoring so the processed signal doesn't feed back into the mic.
+
+VB-CABLE is donationware from [VB-Audio Software](https://vb-audio.com/Cable/). The long-term goal remains a first-party `Anonymous Virtual Microphone` endpoint (see [Roadmap](#roadmap)); VB-Cable is the supported routing path until then.
+
 ## Current status
 
 ### Working / in repository
@@ -53,6 +73,8 @@ Xbox Game Bar / Xbox Party / Discord / other voice apps
 
 ### Planned
 
+- Windows installer packaging (setup `.exe`)
+- VB-Cable routing docs/presets (mic path via [VB-Audio Virtual Cable](https://vb-audio.com/Cable/))
 - `Anonymous Virtual Microphone` Windows endpoint
 - Xbox Game Bar / Xbox Party Chat routing
 - Driver installation and diagnostics
@@ -61,7 +83,7 @@ Xbox Game Bar / Xbox Party / Discord / other voice apps
 - Keybind system
 - Preset import/export
 
-> **Important:** the virtual microphone is a project target and is not implemented in the current codebase yet.
+> **Important:** a first-party virtual microphone endpoint is a project target and is not implemented yet. Until then, route output through [VB-CABLE](https://vb-audio.com/Cable/) (**CABLE Input** → apps select **CABLE Output**).
 
 ## Anonymous preset target
 
@@ -160,7 +182,16 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the engineering plan.
 
 ## Xbox / Game Bar goal
 
-The target workflow on Windows is for users to select a device named:
+Until the first-party endpoint ships, use **VB-Audio Virtual Cable** for chat apps:
+
+```text
+AnonymousVoice output → CABLE Input
+Xbox Game Bar / Discord mic → CABLE Output
+```
+
+See [What you need](#what-you-need) for setup steps and the [VB-Cable product page](https://vb-audio.com/Cable/).
+
+The long-term target workflow on Windows is for users to select a device named:
 
 ```text
 Anonymous Virtual Microphone
