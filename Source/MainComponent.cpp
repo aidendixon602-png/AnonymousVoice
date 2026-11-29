@@ -45,6 +45,14 @@ void MainComponent::VoiceCard::mouseUp(const juce::MouseEvent&)
     if (onClick) onClick();
 }
 
+void MainComponent::VoiceCard::setSelected(bool shouldSelect)
+{
+    if (selected == shouldSelect)
+        return;
+    selected = shouldSelect;
+    repaint();
+}
+
 MainComponent::EffectCard::EffectCard(juce::String nameToUse,
                                       juce::String primaryLabelToUse,
                                       double minValue,
@@ -95,7 +103,6 @@ void MainComponent::EffectCard::resized()
 
 MainComponent::MainComponent()
 {
-    setSize(1600, 900);
 
     brandLabel.setText("ANONYMOUS", juce::dontSendNotification);
     brandLabel.setFont(juce::FontOptions(24.0f, juce::Font::bold));
@@ -215,10 +222,61 @@ MainComponent::MainComponent()
     cpuLabel.setText("CPU: --", juce::dontSendNotification); latencyLabel.setText("Latency: --", juce::dontSendNotification); versionLabel.setText("v0.2.0-dev", juce::dontSendNotification);
     for (auto* label : { &cpuLabel, &latencyLabel, &versionLabel }) { label->setColour(juce::Label::textColourId, muted); addAndMakeVisible(*label); }
 
-    pitchSlider.onValueChange = [this] { if (effectCards[1]) effectCards[1]->slider().setValue(pitchSlider.getValue(), juce::dontSendNotification); };
-    formantSlider.onValueChange = [this] { if (effectCards[2]) effectCards[2]->slider().setValue(formantSlider.getValue(), juce::dontSendNotification); };
+    pitchSlider.onValueChange = [this]
+    {
+        if (effectCards[1])
+            effectCards[1]->slider().setValue(pitchSlider.getValue(), juce::dontSendNotification);
+        syncDspParameters();
+    };
+    formantSlider.onValueChange = [this]
+    {
+        if (effectCards[2])
+            effectCards[2]->slider().setValue(formantSlider.getValue(), juce::dontSendNotification);
+        syncDspParameters();
+    };
+    mixSlider.onValueChange = [this] { syncDspParameters(); };
 
+    // Card -> preset slider (bidirectional).
+    if (effectCards[1])
+        effectCards[1]->slider().onValueChange = [this]
+        {
+            pitchSlider.setValue(effectCards[1]->slider().getValue(), juce::dontSendNotification);
+            syncDspParameters();
+        };
+    if (effectCards[2])
+        effectCards[2]->slider().onValueChange = [this]
+        {
+            formantSlider.setValue(effectCards[2]->slider().getValue(), juce::dontSendNotification);
+            syncDspParameters();
+        };
+
+    for (size_t i = 0; i < voiceCards.size(); ++i)
+    {
+        voiceCards[i]->onClick = [this, i] { applyVoicePreset(static_cast<int>(i)); };
+    }
+
+    testVoiceButton.onClick = [this]
+    {
+        dspEngine.triggerTestSignal(static_cast<int>(currentSampleRate * 1.5));
+        statusLabel.setText("Playing test tone...", juce::dontSendNotification);
+        statusLabel.setColour(juce::Label::textColourId, teal);
+    };
+
+    monitorToggle.onClick = [this]
+    {
+        monitorGainAtomic.store(monitorToggle.getToggleState()
+            ? static_cast<float>(monitorVolume.getValue()) : 0.0f);
+    };
+    monitorVolume.onValueChange = [this]
+    {
+        monitorGainAtomic.store(monitorToggle.getToggleState()
+            ? static_cast<float>(monitorVolume.getValue()) : 0.0f);
+    };
+
+    applyVoicePreset(0);
     setAudioChannels(1, 2);
+    populateDeviceBoxes();
+    setSize(1600, 900);
     startTimerHz(30);
 }
 
@@ -252,22 +310,122 @@ void MainComponent::configureHorizontalSlider(juce::Slider& slider, double min, 
 
 void MainComponent::syncDspParameters()
 {
-    if (!effectCards[0] || !effectCards[4] || !effectCards[5] || !effectCards[6] || !effectCards[7] || !effectCards[8])
-        return;
-
     auto& p = dspEngine.parameters();
-    p.gateThresholdDb.store(static_cast<float>(effectCards[0]->slider().getValue()));
-    p.compressorThresholdDb.store(static_cast<float>(effectCards[4]->slider().getValue()));
-    p.distortionDrive.store(static_cast<float>(effectCards[5]->slider().getValue() / 100.0));
-    p.chorusDepth.store(static_cast<float>(effectCards[6]->slider().getValue() / 100.0));
-    p.reverbMix.store(static_cast<float>(effectCards[7]->slider().getValue() / 100.0));
-    p.limiterThresholdDb.store(static_cast<float>(effectCards[8]->slider().getValue()));
+
+    if (effectCards[0]) p.gateThresholdDb.store(static_cast<float>(effectCards[0]->slider().getValue()));
+    if (effectCards[3]) p.eqLowShelfDb.store(static_cast<float>(effectCards[3]->slider().getValue()));
+    if (effectCards[4]) p.compressorThresholdDb.store(static_cast<float>(effectCards[4]->slider().getValue()));
+    if (effectCards[5]) p.distortionDrive.store(static_cast<float>(effectCards[5]->slider().getValue() / 100.0));
+    if (effectCards[6]) p.chorusDepth.store(static_cast<float>(effectCards[6]->slider().getValue() / 100.0));
+    if (effectCards[7]) p.reverbMix.store(static_cast<float>(effectCards[7]->slider().getValue() / 100.0));
+    if (effectCards[8]) p.limiterThresholdDb.store(static_cast<float>(effectCards[8]->slider().getValue()));
+
+    p.pitchSemitones.store(static_cast<float>(pitchSlider.getValue()));
+    p.formantSemitones.store(static_cast<float>(formantSlider.getValue()));
+    p.mix.store(static_cast<float>(mixSlider.getValue() / 100.0));
+
+    uint32_t mask = 0u;
+    for (size_t i = 0; i < effectCards.size(); ++i)
+        if (effectCards[i] && effectCards[i]->isBypassed())
+            mask |= (1u << i);
+    p.bypassMask.store(mask);
+}
+
+void MainComponent::applyVoicePreset(int index)
+{
+    struct Preset
+    {
+        const char* name;
+        const char* category;
+        const char* description;
+        double pitch, formant;
+        double gate, eq, drive, chorus, reverb;
+    };
+
+    static const Preset presets[10] = {
+        { "Anonymous",  "Utility",   "Designed to make your voice harder to recognize while preserving clear speech.", -5.0, -3.0, -45.0,  4.0,  8.0,  6.0, 20.0 },
+        { "Deep",       "Character", "Drops your voice into a lower, heavier register without losing articulation.",     -6.0, -4.0, -45.0,  3.0, 10.0,  4.0, 15.0 },
+        { "Demon",      "Character", "Growling low voice with grit and a dark, cavernous tail.",                        -8.0, -6.0, -42.0,  5.0, 28.0,  8.0, 35.0 },
+        { "Robot",      "Character", "Metallic, synthesized vocoder-style tone with zero warmth.",                       0.0,  0.0, -48.0,  6.0, 42.0, 40.0,  5.0 },
+        { "Alien",      "Character", "Unearthly pitch with shimmering modulation and wide space.",                       5.0,  4.0, -46.0,  2.0, 12.0, 32.0, 40.0 },
+        { "Ethereal",   "Character", "Soft, airy, otherworldly presence for narration and ambience.",                    3.0,  2.0, -50.0, -2.0,  4.0, 16.0, 55.0 },
+        { "Baby",       "Character", "Playful high-pitched voice with a bright, cartoonish edge.",                       7.0,  6.0, -50.0,  4.0,  6.0, 10.0, 25.0 },
+        { "Radio",      "Utility",   "Lo-fi broadcast colour, crunch, and a narrow band-limited feel.",                   0.0, -2.0, -44.0,  7.0, 32.0,  5.0, 12.0 },
+        { "Witch",      "Character", "Cackling high tone with dark reverb and a raspy edge.",                            4.0,  3.0, -43.0,  3.0, 18.0,  8.0, 45.0 },
+        { "Custom",     "Utility",   "Your own starting point - shape it with the editor controls.",                     0.0,  0.0, -45.0,  0.0,  0.0,  0.0,  0.0 },
+    };
+
+    index = juce::jlimit(0, 9, index);
+    selectedVoice = index;
+    const auto& pr = presets[index];
+
+    for (size_t i = 0; i < voiceCards.size(); ++i)
+        voiceCards[i]->setSelected(static_cast<int>(i) == index);
+
+    presetName.setText(juce::String(pr.name) + "  \xe2\x80\xa2  " + pr.category, juce::dontSendNotification);
+    presetDescription.setText(pr.description, juce::dontSendNotification);
+
+    pitchSlider.setValue(pr.pitch, juce::dontSendNotification);
+    formantSlider.setValue(pr.formant, juce::dontSendNotification);
+    mixSlider.setValue(100.0, juce::dontSendNotification);
+
+    if (effectCards[0]) effectCards[0]->slider().setValue(pr.gate, juce::dontSendNotification);
+    if (effectCards[1]) effectCards[1]->slider().setValue(pr.pitch, juce::dontSendNotification);
+    if (effectCards[2]) effectCards[2]->slider().setValue(pr.formant, juce::dontSendNotification);
+    if (effectCards[3]) effectCards[3]->slider().setValue(pr.eq, juce::dontSendNotification);
+    if (effectCards[5]) effectCards[5]->slider().setValue(pr.drive, juce::dontSendNotification);
+    if (effectCards[6]) effectCards[6]->slider().setValue(pr.chorus, juce::dontSendNotification);
+    if (effectCards[7]) effectCards[7]->slider().setValue(pr.reverb, juce::dontSendNotification);
+
+    statusLabel.setText("Protection Active", juce::dontSendNotification);
+    statusLabel.setColour(juce::Label::textColourId, green);
+
+    syncDspParameters();
+    repaint();
+}
+
+void MainComponent::populateDeviceBoxes()
+{
+    inputBox.clear(juce::dontSendNotification);
+    monitorBox.clear(juce::dontSendNotification);
+
+    int inputId = 1;
+    inputBox.addItem("Default Microphone", inputId++);
+
+    int outputId = 1;
+    monitorBox.addItem("Default Headphones", outputId++);
+
+    for (auto* type : deviceManager.getAvailableDeviceTypes())
+    {
+        for (const auto& name : type->getDeviceNames(true))
+            inputBox.addItem(name, inputId++);
+        for (const auto& name : type->getDeviceNames(false))
+            monitorBox.addItem(name, outputId++);
+    }
+
+    inputBox.setSelectedId(1, juce::dontSendNotification);
+    monitorBox.setSelectedId(1, juce::dontSendNotification);
+
+    inputBox.onChange = [this]
+    {
+        auto setup = deviceManager.getAudioDeviceSetup();
+        setup.inputDeviceName = inputBox.getText();
+        deviceManager.setAudioDeviceSetup(setup, true);
+    };
+    monitorBox.onChange = [this]
+    {
+        auto setup = deviceManager.getAudioDeviceSetup();
+        setup.outputDeviceName = monitorBox.getText();
+        deviceManager.setAudioDeviceSetup(setup, true);
+    };
 }
 
 void MainComponent::prepareToPlay(int samplesPerBlockExpected, double sampleRate)
 {
+    currentSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
+
     estimatedLatencyMs.store(sampleRate > 0.0
-        ? (1000.0 * static_cast<double>(samplesPerBlockExpected) / sampleRate)
+        ? (1000.0 * static_cast<double>(samplesPerBlockExpected + DspEngine::kDryDelayLength) / sampleRate)
         : 0.0);
 
     dspEngine.prepare(sampleRate, samplesPerBlockExpected, 2);
@@ -295,9 +453,9 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
 
     virtualMicOutput.pushMono(buffer->getReadPointer(0, start), count);
 
-    const auto monitorGain = monitorToggle.getToggleState() ? static_cast<float>(monitorVolume.getValue()) : 0.0f;
+    const auto monitorGain = monitorGainAtomic.load() * masterGain.load();
     for (int channel = 0; channel < buffer->getNumChannels(); ++channel)
-        buffer->applyGain(channel, start, count, monitorGain * masterGain.load());
+        buffer->applyGain(channel, start, count, monitorGain);
 }
 
 void MainComponent::releaseResources()
@@ -312,6 +470,12 @@ void MainComponent::timerCallback()
     repaint();
     cpuLabel.setText("CPU: " + juce::String(deviceManager.getCpuUsage() * 100.0, 1) + "%", juce::dontSendNotification);
     latencyLabel.setText("Latency: " + juce::String(estimatedLatencyMs.load(), 1) + " ms", juce::dontSendNotification);
+
+    if (statusLabel.getText().startsWith("Playing"))
+    {
+        statusLabel.setText("Protection Active", juce::dontSendNotification);
+        statusLabel.setColour(juce::Label::textColourId, green);
+    }
 }
 
 void MainComponent::drawPanel(juce::Graphics& g, juce::Rectangle<float> area, float radius) const
@@ -371,7 +535,7 @@ void MainComponent::resized()
     const int gap = 10, cols = 5, rows = 2;
     const int cardWidth = (vb.getWidth() - gap * (cols - 1)) / cols;
     const int cardHeight = (vb.getHeight() - gap * (rows - 1)) / rows;
-    for (int i = 0; i < (int) voiceCards.size(); ++i) { const int row = i / cols, col = i % cols; voiceCards[(size_t) i]->setBounds(vb.getX() + col * (cardWidth + gap), vb.getY() + row * (cardHeight + gap), cardWidth, cardHeight); }
+    for (int i = 0; i < (int) voiceCards.size(); ++i) { if (! voiceCards[(size_t) i]) continue; const int row = i / cols, col = i % cols; voiceCards[(size_t) i]->setBounds(vb.getX() + col * (cardWidth + gap), vb.getY() + row * (cardHeight + gap), cardWidth, cardHeight); }
 
     auto pr = presetArea.reduced(18);
     presetTitle.setBounds(pr.removeFromTop(28)); presetName.setBounds(pr.removeFromTop(28)); presetDescription.setBounds(pr.removeFromTop(46));
@@ -382,7 +546,7 @@ void MainComponent::resized()
     auto editor = editorArea.reduced(16); editorTitle.setBounds(editor.removeFromTop(28)); editor.removeFromTop(10);
     const int fxGap = 8, fxCount = (int) effectCards.size();
     const int fxWidth = (editor.getWidth() - fxGap * (fxCount - 1)) / fxCount;
-    for (int i = 0; i < fxCount; ++i) effectCards[(size_t) i]->setBounds(editor.getX() + i * (fxWidth + fxGap), editor.getY(), fxWidth, editor.getHeight());
+    for (int i = 0; i < fxCount; ++i) if (effectCards[(size_t) i]) effectCards[(size_t) i]->setBounds(editor.getX() + i * (fxWidth + fxGap), editor.getY(), fxWidth, editor.getHeight());
 
     auto io = ioArea.reduced(18); const int third = io.getWidth() / 3;
     auto inputColumn = io.removeFromLeft(third).reduced(10, 0); auto monitorColumn = io.removeFromLeft(third).reduced(10, 0); auto outputColumn = io.reduced(10, 0);

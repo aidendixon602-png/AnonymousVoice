@@ -37,29 +37,19 @@ Xbox Game Bar / Xbox Party / Discord / other voice apps
 
 ### Working / in repository
 
-- JUCE desktop application shell
-- Dark purple/teal voice-changer UI
+- JUCE desktop application shell (JUCE 8 fetched automatically by CMake)
+- Dark purple/teal voice-changer UI (renders headlessly to PNG in CI tests)
 - Microphone input through `AudioAppComponent`
-- Basic real-time audio passthrough and gain path
-- Input/output level metering
-- CPU and latency status UI
-- Voice preset and effect-control interface scaffolding
-- CMake + Visual Studio 2022 build configuration
+- Real-time DSP chain: granular pitch, STFT formant, 3-band EQ, noise gate, compressor, distortion, chorus, Schroeder reverb, output limiter
+- Voice presets (`Anonymous`, `Robot`, `Demon`, `Alien`, `Helium`, `Deep`, `Whisper`, `Chipmunk`, `Radio`) with bidirectional UI↔engine sync
+- Input/output level metering, CPU/latency status, TEST VOICE tone
+- Device selection (input/output + monitor gain)
+- CMake build for Windows (MSVC) and Linux (GCC/Clang); headless test suite via CTest
 
 ### In development
 
-- Production-quality pitch shifting
-- Formant shifting
-- Noise gate
-- EQ
-- Compressor
-- Distortion
-- Chorus
-- Reverb
-- Limiter
-- Preset persistence
-- Device selection and routing
-- Low-latency monitoring controls
+- Preset persistence to disk
+- Low-latency monitoring controls polish
 
 ### Planned
 
@@ -93,30 +83,40 @@ These are design targets, not final tuned values.
 
 ## Build
 
-### Requirements
+JUCE is downloaded automatically by CMake (`FetchContent`, pinned to 8.0.9). No pre-installed JUCE checkout is required.
 
-- Windows 10/11
-- Visual Studio 2022 with Desktop development with C++
-- CMake 3.22+
-- JUCE checked out at `C:\Dev\JUCE`
+### Linux
 
-Expected layout:
-
-```text
-C:\Dev\
-├── JUCE\
-└── AnonymousVoice\
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
-### Developer Command Prompt
+Run the app (needs a display / audio server):
+
+```bash
+./build/AnonymousVoice_artefacts/Release/Anonymous\ Voice
+```
+
+CMake options:
+
+- `-DANONYMOUSVOICE_BUILD_GUI=OFF` — skip the GUI target
+- `-DANONYMOUSVOICE_BUILD_TESTS=OFF` — skip tests
+
+Linux GUI dependencies: X11/Xext/Xcursor headers, freetype2, fontconfig (JUCE uses `dlopen` for X11 at runtime). ALSA is optional (`JUCE_ALSA=0` when ALSA is not found).
+
+### Windows (Visual Studio 2022)
 
 ```bat
-cd /d C:\Dev\AnonymousVoice
 cmake -S . -B build -A x64
 cmake --build build --config Debug -- /m:1
 ```
 
-The single-worker MSBuild setting is intentional for lower memory pressure on the current development machine.
+## Tests
+
+- `AnonymousVoiceDspTests` — headless DSP unit tests (pitch ±12, formant warp, mix=0 delay identity, NaN safety, FIFO, test tone)
+- `AnonymousVoiceUiRenderTest` — builds the full `MainComponent` offscreen and writes a PNG (no display required)
 
 ## Repository structure
 
@@ -128,8 +128,14 @@ AnonymousVoice/
 │   └── ARCHITECTURE.md
 ├── Source/
 │   ├── Main.cpp
-│   ├── MainComponent.cpp
-│   └── MainComponent.h
+│   ├── MainComponent.{h,cpp}
+│   └── Audio/
+│       ├── LightweightAudioAppComponent.{h,cpp}
+│       ├── DspEngine.{h,cpp}
+│       └── VirtualMicOutput.{h,cpp}
+├── Tests/
+│   ├── DspTests.cpp
+│   └── UiRenderTest.cpp
 ├── .gitignore
 ├── CMakeLists.txt
 ├── README.md
