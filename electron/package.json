@@ -1,0 +1,15 @@
+{
+  "name": "anonymous-voice-electron",
+  "version": "0.1.0",
+  "description": "AnonymousVoice — cross-platform Electron shell with Web Audio DSP",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-packager . --platform=win32 --arch=x64 --out=dist --overwrite"
+  },
+  "author": "AnonymousVoice",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.2.0"
+  }
+}

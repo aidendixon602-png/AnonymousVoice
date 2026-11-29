@@ -1,0 +1,10 @@
+# Dependencies
+node_modules/
+dist/
+out/
+*.log
+npm-debug.log*
+
+# Electron packager output
+electron/dist/
+electron/out/
