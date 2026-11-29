@@ -26,6 +26,7 @@ private:
         VoiceCard(juce::String nameToUse, juce::String iconToUse, bool selectedToUse = false);
         void paint(juce::Graphics& g) override;
         void mouseUp(const juce::MouseEvent&) override;
+        void setSelected(bool shouldSelect);
         std::function<void()> onClick;
 
     private:
@@ -47,6 +48,7 @@ private:
         void paint(juce::Graphics& g) override;
         void resized() override;
         juce::Slider& slider() noexcept { return amount; }
+        bool isBypassed() const noexcept { return ! enabled.getToggleState(); }
 
     private:
         juce::String effectName;
@@ -61,6 +63,8 @@ private:
     void configureHorizontalSlider(juce::Slider& slider, double min, double max, double value, double interval);
     void drawPanel(juce::Graphics& g, juce::Rectangle<float> area, float radius = 16.0f) const;
     void syncDspParameters();
+    void applyVoicePreset(int index);
+    void populateDeviceBoxes();
 
     juce::Label brandLabel, brandSubLabel, userLabel;
     juce::TextButton voiceboxButton { "Voicebox" }, soundboardButton { "Soundboard" },
@@ -90,10 +94,14 @@ private:
     DspEngine dspEngine;
     VirtualMicOutput virtualMicOutput;
 
+    int selectedVoice = 0;
+    double currentSampleRate = 48000.0;
+
     std::atomic<float> masterGain { 1.0f };
     std::atomic<float> inputPeak { 0.0f };
     std::atomic<float> outputPeak { 0.0f };
     std::atomic<double> estimatedLatencyMs { 0.0 };
+    std::atomic<float> monitorGainAtomic { 0.72f };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)
 };
