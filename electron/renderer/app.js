@@ -455,10 +455,10 @@ function pushParamsToGraph() {
   const t = ctx.currentTime;
   const smooth = (param, v) => param.setTargetAtTime(v, t, 0.02);
 
-  // mix
+  // mix — full crossfade: at 100% wet, dry is fully muted (avoids comb/echo)
   const wet = bypass ? 0 : state.mix / 100;
-  smooth(dryGain.gain, 1 - wet * 0.85); // keep a little dry for naturalness when wet
-  if (bypass) dryGain.gain.setTargetAtTime(1, t, 0.02);
+  const dry = bypass ? 1 : 1 - wet;
+  smooth(dryGain.gain, dry);
   smooth(wetGain.gain, wet);
   smooth(masterGain.gain, dbToGain(state.outputGain));
 
