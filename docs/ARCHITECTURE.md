@@ -106,7 +106,9 @@ Processed audio can optionally be sent to headphones for local monitoring. Monit
 
 ### Virtual microphone path
 
-The long-term Windows path is:
+**Interim (supported now):** [VB-Audio Virtual Cable](https://vb-audio.com/Cable/). The app sends processed audio to **CABLE Input**; Discord, Xbox Party, and other apps select **CABLE Output** as their microphone. No first-party driver required.
+
+**Long-term Windows path:**
 
 ```text
 AnonymousVoice process

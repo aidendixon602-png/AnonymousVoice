@@ -56,10 +56,12 @@
 
 ## Milestone 4 — Windows virtual microphone
 
+- [x] Interim routing via [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (output → CABLE Input; apps select CABLE Output)
 - [ ] Choose final Windows virtual-audio architecture
 - [ ] Build prototype virtual capture endpoint
 - [ ] Stream processed PCM from app to endpoint
 - [ ] Expose `Anonymous Virtual Microphone` to Windows
+- [ ] Windows installer / setup `.exe` packaging
 - [ ] Installer / driver deployment path
 - [ ] Device health diagnostics
 - [ ] Safe uninstall / repair path
@@ -78,7 +80,7 @@
 
 - [ ] Release build pipeline
 - [ ] Signed binaries
-- [ ] Installer
+- [ ] Windows installer (setup `.exe`)
 - [ ] Crash logging
 - [ ] Settings migration
 - [ ] Performance tests
